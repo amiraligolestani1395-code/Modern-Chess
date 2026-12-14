@@ -1,160 +1,269 @@
 
 <!DOCTYPE html>
-<html lang="fa">
+<html lang="fa" dir="rtl">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Modern Chess</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/chess.js/1.4.0/chess.js"></script>
 <style>
 *{box-sizing:border-box}
 body{
  margin:0;background:#101014;color:#f5e8c5;
  font-family:Arial,sans-serif;text-align:center;
 }
-header{padding:22px 10px 12px}
-h1{margin:5px;font-size:30px;color:#e5bd62}
+header{padding:20px 10px 10px}
+h1{margin:5px;color:#e5bd62;font-size:29px}
 .sub{color:#aaa;font-size:13px}
 .player{
- margin:12px auto;padding:12px;
- width:92%;max-width:440px;
- background:#1d1d22;border:1px solid #80652e;
- border-radius:13px;display:flex;
- justify-content:space-between;align-items:center;
+ margin:12px auto;padding:13px;
+ width:92%;max-width:440px;background:#1d1d22;
+ border:1px solid #80652e;border-radius:14px;
+ display:flex;justify-content:space-between;align-items:center;
 }
 .avatar{font-size:27px}
 .name{font-weight:bold}
 .status{font-size:12px;color:#c9a957}
 .board{
- width:min(92vw,440px);
- aspect-ratio:1/1;margin:14px auto;
- display:grid;grid-template-columns:repeat(8,1fr);
- border:4px solid #b18a3b;
- border-radius:5px;overflow:hidden;
- box-shadow:0 0 25px #000;
+ width:min(92vw,440px);aspect-ratio:1;
+ margin:14px auto;display:grid;
+ grid-template-columns:repeat(8,1fr);
+ border:4px solid #b18a3b;border-radius:6px;
+ overflow:hidden;box-shadow:0 0 25px #000;
+ direction:ltr;
 }
 .square{
- display:flex;align-items:center;justify-content:center;
- aspect-ratio:1/1;font-size:clamp(25px,8vw,43px);
+ position:relative;display:flex;align-items:center;
+ justify-content:center;aspect-ratio:1;
+ font-size:clamp(25px,8vw,43px);
  cursor:pointer;user-select:none;
 }
 .light{background:#e8d6a8}
 .dark{background:#76552d}
-.white-piece{
- color:#fffaf0;
- text-shadow:1px 2px 2px #333,0 0 4px #222;
-}
-.black-piece{
- color:#171717;
- text-shadow:1px 2px 2px #c9a85e;
-}
+.white-piece{color:#fffaf0;text-shadow:1px 2px 3px #333}
+.black-piece{color:#171717;text-shadow:1px 2px 2px #c9a85e}
 .selected{outline:3px solid #f4d16f;outline-offset:-3px}
+.target:after{
+ content:"";position:absolute;width:24%;height:24%;
+ border-radius:50%;background:#b48b3c99;
+}
+.capture:after{
+ content:"";position:absolute;inset:3px;
+ border:4px solid #d8ad4c;border-radius:50%;
+}
+.last{background:#b5a34b!important}
 .controls{
  display:flex;justify-content:center;gap:9px;
  flex-wrap:wrap;margin:15px auto;padding:0 10px;
 }
 button{
- background:#b48b3c;color:#17130b;
- border:0;border-radius:9px;padding:12px 17px;
+ background:#b48b3c;color:#17130b;border:0;
+ border-radius:9px;padding:12px 16px;
  font-size:14px;font-weight:bold;cursor:pointer;
 }
-button.secondary{background:#29282b;color:#f3d994;border:1px solid #8e713b}
-.info{color:#c5b68f;font-size:13px;margin:14px}
-footer{color:#777;font-size:11px;padding:15px}
+button.secondary{
+ background:#29282b;color:#f3d994;
+ border:1px solid #8e713b;
+}
+button:disabled{opacity:.45}
+.info{color:#e5d3a8;font-size:14px;margin:14px 8px;min-height:22px}
+.history{
+ width:92%;max-width:440px;margin:15px auto;
+ padding:13px;background:#1d1d22;
+ border:1px solid #80652e;border-radius:12px;
+ text-align:right;min-height:55px;
+}
+.history h3{margin:0 0 10px;color:#e5bd62;font-size:16px}
+#moves{color:#ddd;font-size:14px;line-height:2;overflow-wrap:anywhere}
+footer{color:#777;font-size:11px;padding:18px}
 </style>
 </head>
 <body>
 <header>
  <h1>♛ MODERN CHESS</h1>
- <div class="sub">THE ROYAL GAME</div>
+ <div class="sub">THE ROYAL GAME · BLACK & GOLD</div>
 </header>
 
 <div class="player">
- <span class="avatar">🤖</span>
- <span class="name">هوش مصنوعی</span>
- <span class="status">سطح متوسط</span>
+ <span class="avatar">♟</span>
+ <span class="name">بازیکن سفید</span>
+ <span class="status">مهره سفید</span>
 </div>
 
 <div class="board" id="board"></div>
 
 <div class="player">
  <span class="avatar">♟</span>
- <span class="name">بازیکن</span>
- <span class="status" id="colorLabel">مهره سفید</span>
+ <span class="name">بازیکن سیاه</span>
+ <span class="status">مهره سیاه</span>
 </div>
+
+<div class="info" id="message">نوبت سفید است؛ یک مهره را انتخاب کن.</div>
 
 <div class="controls">
- <button onclick="chooseColor()">تغییر رنگ مهره</button>
- <button class="secondary" onclick="resetBoard()">شروع مجدد</button>
+ <button onclick="undoMove()">↶ بازگشت حرکت</button>
+ <button onclick="resetGame()" class="secondary">شروع مجدد</button>
+ <button onclick="flipBoard()" class="secondary">چرخش صفحه</button>
 </div>
 
-<div class="info" id="message">صفحه شطرنج آماده است</div>
+<div class="history">
+ <h3>📜 تاریخچه حرکت‌ها</h3>
+ <div id="moves">هنوز حرکتی انجام نشده است.</div>
+</div>
+
 <footer>MODERN CHESS · BLACK & GOLD EDITION</footer>
 
 <script>
-const initial=[
-"♜","♞","♝","♛","♚","♝","♞","♜",
-"♟","♟","♟","♟","♟","♟","♟","♟",
-"","","","","","","","",
-"","","","","","","","",
-"","","","","","","","",
-"","","","","","","","",
-"♙","♙","♙","♙","♙","♙","♙","♙",
-"♖","♘","♗","♕","♔","♗","♘","♖"
-];
-let pieces=[...initial];
-let flipped=false;
-let selected=-1;
+const game = new Chess();
 
-function draw(){
- const board=document.getElementById("board");
- board.innerHTML="";
+const symbols = {
+ w:{k:"♔",q:"♕",r:"♖",b:"♗",n:"♘",p:"♙"},
+ b:{k:"♚",q:"♛",r:"♜",b:"♝",n:"♞",p:"♟"}
+};
+
+let selected = null;
+let legalTargets = [];
+let flipped = false;
+let lastMove = null;
+
+function squareName(file,rank){
+ return file+rank;
+}
+
+function render(){
+ const board = document.getElementById("board");
+ board.innerHTML = "";
+
  for(let r=0;r<8;r++){
   for(let c=0;c<8;c++){
-   let index=r*8+c;
-   let actual=flipped?63-index:index;
-   let sq=document.createElement("div");
-   sq.className="square "+((r+c)%2===0?"light":"dark");
-   if(selected===actual)sq.classList.add("selected");
-   let p=pieces[actual];
-   if(p){
-    sq.textContent=p;
-    sq.classList.add("piece");
-    sq.classList.add("♙♖♘♗♕♔".includes(p)?"white-piece":"black-piece");
+   const file = flipped ? "hgfedcba"[c] : "abcdefgh"[c];
+   const rank = flipped ? r+1 : 8-r;
+   const sq = squareName(file,rank);
+   const piece = game.get(sq);
+
+   const cell = document.createElement("div");
+   cell.className = "square "+((r+c)%2===0?"light":"dark");
+
+   if(lastMove && (sq===lastMove.from || sq===lastMove.to)){
+    cell.classList.add("last");
    }
-   sq.onclick=()=>tap(actual);
-   board.appendChild(sq);
+   if(selected===sq) cell.classList.add("selected");
+
+   if(legalTargets.includes(sq)){
+    cell.classList.add(piece?"capture":"target");
+   }
+
+   if(piece){
+    cell.textContent=symbols[piece.color][piece.type];
+    cell.classList.add(piece.color==="w"?"white-piece":"black-piece");
+   }
+
+   cell.onclick=()=>tapSquare(sq);
+   board.appendChild(cell);
   }
  }
+ updateStatus();
+ updateHistory();
 }
-function tap(i){
- if(selected===-1){
-  if(pieces[i]){
-   selected=i;
-   document.getElementById("message").textContent="مهره انتخاب شد";
-  }
+
+function tapSquare(sq){
+ if(game.isGameOver()) return;
+
+ const piece=game.get(sq);
+
+ if(selected && legalTargets.includes(sq)){
+  try{
+   const result=game.move({
+    from:selected,
+    to:sq,
+    promotion:"q"
+   });
+   if(result){
+    lastMove={from:result.from,to:result.to};
+    selected=null;
+    legalTargets=[];
+    render();
+    return;
+   }
+  }catch(e){}
+ }
+
+ if(piece && piece.color===game.turn()){
+  selected=sq;
+  legalTargets=game.moves({square:sq,verbose:true}).map(m=>m.to);
  }else{
-  if(i!==selected){
-   document.getElementById("message").textContent=
-   "انتخاب خانه انجام شد؛ قوانین حرکت در مرحله بعد اضافه می‌شود.";
-  }
-  selected=-1;
+  selected=null;
+  legalTargets=[];
  }
- draw();
+
+ render();
 }
-function chooseColor(){
+
+function updateStatus(){
+ const msg=document.getElementById("message");
+
+ if(game.isCheckmate()){
+  msg.textContent="کیش‌ومات! "+(game.turn()==="w"?"سیاه":"سفید")+" برنده شد.";
+ }else if(game.isStalemate()){
+  msg.textContent="بازی مساوی شد؛ وضعیت پات.";
+ }else if(game.isDraw()){
+  msg.textContent="بازی مساوی شد!";
+ }else if(game.isCheck()){
+  msg.textContent="کیش! نوبت "+(game.turn()==="w"?"سفید":"سیاه")+" است.";
+ }else{
+  msg.textContent="نوبت "+(game.turn()==="w"?"سفید":"سیاه")+" است.";
+ }
+}
+
+function updateHistory(){
+ const history=game.history();
+ const box=document.getElementById("moves");
+
+ if(history.length===0){
+  box.textContent="هنوز حرکتی انجام نشده است.";
+  return;
+ }
+
+ let output="";
+ for(let i=0;i<history.length;i+=2){
+  output+=(Math.floor(i/2)+1)+". "+history[i];
+  if(history[i+1]) output+="  "+history[i+1];
+  output+="　 ";
+ }
+ box.textContent=output;
+}
+
+function undoMove(){
+ const move=game.undo();
+ if(move){
+  selected=null;
+  legalTargets=[];
+  const h=game.history({verbose:true});
+  lastMove=h.length?{from:h[h.length-1].from,to:h[h.length-1].to}:null;
+  render();
+ }
+}
+
+function resetGame(){
+ game.reset();
+ selected=null;
+ legalTargets=[];
+ lastMove=null;
+ render();
+}
+
+function flipBoard(){
  flipped=!flipped;
- document.getElementById("colorLabel").textContent=
- flipped?"مهره سیاه":"مهره سفید";
- draw();
+ render();
 }
-function resetBoard(){
- pieces=[...initial];
- selected=-1;
- document.getElementById("message").textContent="صفحه از نو آماده شد";
- draw();
+
+if(typeof Chess==="undefined"){
+ document.getElementById("message").textContent=
+ "کتابخانه شطرنج بارگیری نشد؛ اتصال اینترنت را بررسی کن.";
+}else{
+ render();
 }
-draw();
 </script>
 </body>
-  </html>
-  
+ </html>
+ 
